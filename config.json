@@ -1,0 +1,27 @@
+{
+  "status_field_name": "Status",
+  "status_map": {
+    "To Do": "Todo",
+    "In Progress": "In Progress",
+    "In Review": "In Progress",
+    "Done": "Done"
+  },
+  "status_category_map": {
+    "new": "Todo",
+    "indeterminate": "In Progress",
+    "done": "Done"
+  },
+  "user_map": {
+    "<jira-accountId>": "<github-login>"
+  },
+  "issue_type_labels": {
+    "Bug": "bug",
+    "Story": "type:story",
+    "Task": "type:task",
+    "Epic": "type:epic"
+  },
+  "add_project_label": true,
+  "add_priority_label": true,
+  "link_sub_issues": true,
+  "delay_seconds": 2
+}

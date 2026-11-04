@@ -1,0 +1,74 @@
+name: Migrate Jira to GitHub
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "list-projects = Jiraスペース一覧 / dry-run = 確認のみ / migrate = 実行"
+        type: choice
+        options: [dry-run, migrate, list-projects]
+        default: dry-run
+      jira_project_keys:
+        description: "Jiraプロジェクトキー (カンマ区切り, 例: ABC,XYZ)"
+        required: false
+      target_repo:
+        description: "移行先リポジトリ (owner/repo)"
+        required: false
+      project_owner:
+        description: "GitHub Project の所有者 (省略時は target_repo の owner)"
+        required: false
+      project_number:
+        description: "GitHub Project (v2) の番号 (空なら Projects 連携なし)"
+        required: false
+      max_issues:
+        description: "1回の実行で移行する最大件数 (0 = 無制限)"
+        default: "0"
+
+concurrency:
+  group: jira-migration
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL || 'https://mbk-agile.atlassian.net' }}
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+      GH_TOKEN: ${{ secrets.MIGRATION_GH_TOKEN }}
+      JIRA_PROJECT_KEYS: ${{ inputs.jira_project_keys }}
+      TARGET_REPO: ${{ inputs.target_repo }}
+      PROJECT_OWNER: ${{ inputs.project_owner }}
+      PROJECT_NUMBER: ${{ inputs.project_number }}
+      MAX_ISSUES: ${{ inputs.max_issues }}
+      DRY_RUN: ${{ inputs.mode != 'migrate' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: List Jira projects
+        if: inputs.mode == 'list-projects'
+        run: python migrate.py --list-jira-projects
+
+      - name: Migrate
+        if: inputs.mode != 'list-projects'
+        run: python migrate.py
+
+      - name: Commit migration state
+        if: always() && inputs.mode == 'migrate'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/migrated.json
+          git diff --cached --quiet || git commit -m "Update migration state [skip ci]"
+          git push
